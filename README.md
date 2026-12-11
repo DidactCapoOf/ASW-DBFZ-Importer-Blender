@@ -13,6 +13,24 @@ The project has two parts:
 
 > Current version: **1.0**. Guilty Gear is listed as *Coming soon*.
 
+> [!IMPORTANT]
+> ## 🎨 You also need the Arc System Works shader by Aerthas
+>
+> The cel shading comes from **Aerthas' free shader**, which is **not included** in this download.
+> Get it here (it only takes a minute):
+>
+> ### 👉 [github.com/Aerthas/BLENDER-Arc-System-Works-Shader](https://github.com/Aerthas/BLENDER-Arc-System-Works-Shader)
+>
+> 1. Open the link above.
+> 2. In the file list, click **`Arc System Works Blender Shader.blend`**.
+> 3. On the file page, click the **Download raw file** button (the ⬇ arrow at the top right of the file box).
+>    *Alternative:* green **Code** button › **Download ZIP**, then extract the ZIP.
+> 4. Save the `.blend` anywhere you like, for example in `Documents`.
+> 5. Open **ASW Character Importer.exe** and click **Choose shader file** in the yellow bar, then pick that `.blend`.
+>
+> You only do this once: the app keeps your copy and puts it into the add-on on every install and update.
+> The shader is © Aerthas and released under its own licence (GPL-3.0); please star and support the original project.
+
 ---
 
 ## Contents
@@ -41,7 +59,8 @@ The project has two parts:
 - *Dragon Ball FighterZ* belongs to Bandai Namco and Arc System Works. Dragon Ball belongs to Bird Studio/Shueisha
   and Toei Animation. This project is not affiliated with any of them.
 - The **Arc System Works Blender Shader** is the work of **Aerthas** and **is not redistributed in this
-  repository**. Get it from its author and check its licence; see below for how to point the add-on at it.
+  repository**. Get it from [its repository](https://github.com/Aerthas/BLENDER-Arc-System-Works-Shader)
+  (see the box above for a step-by-step guide).
 - Respect the game's terms and use the models for personal and fan purposes.
 
 ## Requirements
@@ -50,7 +69,8 @@ The project has two parts:
 - **Blender 4.2 or newer** (tested with Blender 5.1.2).
 - DBFZ characters exported as **glTF** (`.gltf` + `.bin`) with their textures (`.dds`, `.png` or `.tga`)
   and the materials' `*.props.txt` files.
-- Aerthas' Arc System Works Blender Shader `.blend` file (only if your build doesn't bundle it).
+- Aerthas' [Arc System Works Blender Shader](https://github.com/Aerthas/BLENDER-Arc-System-Works-Shader) `.blend` file
+  (free; see the box at the top).
 
 ## Quick install
 
@@ -62,8 +82,11 @@ The project has two parts:
    - adds `scripts\startup\asw_autorig_autoenable.py`, which switches the add-on on every time Blender starts.
 4. If Blender is already open with an add-on version that can reload itself (1.0 or newer), the new add-on
    loads right away. Otherwise **close Blender and open it again**.
-5. If your build doesn't bundle the shader: in Blender go to *Edit › Preferences › Add-ons › ASW Auto Rig*
-   and set **Arc System Works shader (.blend)** to Aerthas' file.
+5. **Add Aerthas' shader** (the public release doesn't include it): download
+   `Arc System Works Blender Shader.blend` from [Aerthas' repository](https://github.com/Aerthas/BLENDER-Arc-System-Works-Shader)
+   (step-by-step guide in the box at the top), then click **Choose shader file** in the app's bar and pick it. You only do this once:
+   the app keeps your copy and puts it into the add-on on every install or update.
+   (Alternative: in Blender, *Edit › Preferences › Add-ons › ASW Auto Rig › Arc System Works shader (.blend)*.)
 
 To remove it, use **Uninstall add-on** in the same bar. Characters already in your scenes stay as they are.
 
@@ -203,7 +226,7 @@ Turn on *Fix scene colours*, or in Blender set *Render Properties › Color Mana
 There's also a button in the **ASW Rig** tab.
 
 **"Shader file missing" when importing.**
-Your add-on doesn't bundle Aerthas' `.blend`: set it in the add-on preferences (see Quick install, step 5).
+The add-on doesn't have Aerthas' `.blend` yet: click **Choose shader file** in the app (see Quick install, step 5).
 
 **I want to see the damage layer or the alternate body.**
 In the Outliner, inside `XXX_Character`, turn on `XXX_Damage` or `XXX_AltBody`.
@@ -294,4 +317,4 @@ scripts/            build.sh and build.ps1
 
 ---
 
-Made by Didact with help from Claude.
+Made by diegolit9 with help from Claude.
