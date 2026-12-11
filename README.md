@@ -8,7 +8,7 @@ The project has two parts:
 
 | Part | What it is |
 |---|---|
-| **ASW Character Importer.exe** | Windows app. Shows your character library, lets you pick a colour and options, and installs or updates the add-on in Blender from its own window. |
+| **ASW Character Importer** | Desktop app for **Windows, macOS and Linux**. Shows your character library, lets you pick a colour and options, and installs or updates the add-on in Blender from its own window. |
 | **ASW Auto Rig** (Blender add-on) | Does the work inside Blender: imports the model, applies textures and shader, cleans up leftover pieces and builds the rig. |
 
 > Current version: **1.0**. Guilty Gear is listed as *Coming soon*.
@@ -26,7 +26,7 @@ The project has two parts:
 > 3. On the file page, click the **Download raw file** button (the ⬇ arrow at the top right of the file box).
 >    *Alternative:* green **Code** button › **Download ZIP**, then extract the ZIP.
 > 4. Save the `.blend` anywhere you like, for example in `Documents`.
-> 5. Open **ASW Character Importer.exe** and click **Choose shader file** in the yellow bar, then pick that `.blend`.
+> 5. Open **ASW Character Importer** and click **Choose shader file** in the yellow bar, then pick that `.blend`.
 >
 > You only do this once: the app keeps your copy and puts it into the add-on on every install and update.
 > The shader is © Aerthas and released under its own licence (GPL-3.0); please star and support the original project.
@@ -65,7 +65,9 @@ The project has two parts:
 
 ## Requirements
 
-- Windows 10 or 11 (the app uses Microsoft Edge, which ships with Windows, for its window).
+- **Windows 10/11**, **macOS 11+** (Apple Silicon or Intel) or **Linux** (x64).
+- For the app window: Microsoft Edge on Windows (built in). On macOS and Linux, Google Chrome, Chromium, Edge or Brave
+  gives it its own window; without them it opens as a tab in your default browser (Safari, Firefox…) and works the same.
 - **Blender 4.2 or newer** (tested with Blender 5.1.2).
 - DBFZ characters exported as **glTF** (`.gltf` + `.bin`) with their textures (`.dds`, `.png` or `.tga`)
   and the materials' `*.props.txt` files.
@@ -74,10 +76,19 @@ The project has two parts:
 
 ## Quick install
 
-1. Download `ASW Character Importer.exe` from the **Releases** page (or build it, see below).
+1. Download the file for your system from the **Releases** page (or build it, see below):
+
+   | System | File | How to open it |
+   |---|---|---|
+   | Windows | `ASW Character Importer.exe` | Double-click. If SmartScreen warns you, click *More info › Run anyway*. |
+   | macOS (M1/M2/M3/M4) | `ASW-Character-Importer-macOS-Apple-Silicon.zip` | Unzip, move the app to *Applications*, then **right-click › Open** the first time (the app isn't signed by Apple). |
+   | macOS (Intel) | `ASW-Character-Importer-macOS-Intel.zip` | Same as above. |
+   | Linux | `ASW-Character-Importer-Linux-x64.tar.gz` | `tar -xzf ASW-Character-Importer-Linux-x64.tar.gz && ./asw-character-importer` |
+
 2. Open it. No installation needed.
 3. In the yellow bar, click **Install add-on**. The app:
-   - finds your Blender versions (folders in `%APPDATA%\Blender Foundation\Blender\<version>`),
+   - finds your Blender versions (Windows: `%APPDATA%\Blender Foundation\Blender\<version>`,
+     macOS: `~/Library/Application Support/Blender/<version>`, Linux: `~/.config/blender/<version>`),
    - copies the add-on to `scripts\addons\asw_autorig`,
    - adds `scripts\startup\asw_autorig_autoenable.py`, which switches the add-on on every time Blender starts.
 4. If Blender is already open with an add-on version that can reload itself (1.0 or newer), the new add-on
@@ -119,7 +130,7 @@ DBFZ Characters\
 
 ## Using the app
 
-1. Open **ASW Character Importer.exe**.
+1. Open **ASW Character Importer**.
 2. In **Exported characters**, type your library folder and click **Rescan**. The app remembers it.
 3. Pick a character. Use the search box to filter by name.
 4. In the right-hand panel:
@@ -232,7 +243,8 @@ The add-on doesn't have Aerthas' `.blend` yet: click **Choose shader file** in t
 In the Outliner, inside `XXX_Character`, turn on `XXX_Damage` or `XXX_AltBody`.
 
 **Where are the logs?**
-App: `%LOCALAPPDATA%\ASW Character Importer\app.log`. Add-on: *Window › Toggle System Console* in Blender.
+App: `%LOCALAPPDATA%\ASW Character Importer\app.log` (Windows), `~/Library/Application Support/ASW Character Importer/app.log`
+(macOS), `~/.local/share/asw-character-importer/app.log` (Linux). Add-on: *Window › Toggle System Console* in Blender.
 
 ## Known issues
 
@@ -248,7 +260,7 @@ You need **Go 1.24+**. Optional: copy Aerthas' `.blend` to `addon/asw_autorig/as
 it in **your own** build (don't commit it to the repository).
 
 ```bash
-# Linux / macOS / WSL (cross-compiles the Windows .exe)
+# Linux / macOS / WSL (builds the Windows, macOS and Linux apps)
 ./scripts/build.sh
 ```
 
@@ -259,7 +271,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 
 Output in `dist/`:
 
-- `ASW Character Importer.exe`: the app, with the add-on and the interface built in.
+- `ASW Character Importer.exe`, `ASW-Character-Importer-macOS-*.zip`, `ASW-Character-Importer-Linux-x64.tar.gz`:
+  the app for each system, with the add-on and the interface built in.
 - `asw_autorig.zip`: the add-on on its own.
 
 The `.github/workflows/build.yml` workflow builds on every push and publishes a Release when you push a `v*` tag
@@ -275,7 +288,7 @@ cd app && go build -o /tmp/asw-app . && ASW_NO_WINDOW=1 /tmp/asw-app   # opens h
 
 ```
 ┌───────────────────────────┐   local HTTP (127.0.0.1:47820)  ┌──────────────────────────┐
-│ Window (Edge app mode)    │ ──────────────────────────────▶ │ ASW Character Importer   │
+│ Window (browser app mode) │ ──────────────────────────────▶ │ ASW Character Importer   │
 │ interface: web/index.html │                                 │ .exe (Go)                │
 └───────────────────────────┘                                 │ · reads the library      │
                                                               │ · DDS → PNG thumbnails   │
@@ -289,8 +302,8 @@ cd app && go build -o /tmp/asw-app . && ASW_NO_WINDOW=1 /tmp/asw-app   # opens h
                                                               └──────────────────────────┘
 ```
 
-- The app serves the interface and opens it in its own Edge window (`--app`, profile in
-  `%LOCALAPPDATA%\ASW Character Importer\window`). It quits when you close the window.
+- The app serves the interface and opens it in its own browser window (`--app` mode of Edge/Chrome/Chromium/Brave,
+  with a private profile in the app's data folder), or in a tab of the default browser. It quits when you close it.
 - The add-on opens an HTTP bridge on the first free port between 47811 and 47813. All `bpy` work runs on Blender's
   main thread through `bpy.app.timers`.
 - **Security**: both servers listen on `127.0.0.1` only, check the `Host` header (against DNS rebinding), refuse CORS
@@ -310,7 +323,7 @@ addon/asw_autorig/
   ddsthumb.py       pure-Python DDS thumbnails
   app/index.html    interface (the same in the app and in the add-on's fallback mode)
   assets/           (empty in the repository: Aerthas' .blend goes here in your build)
-app/                Windows app in Go (server, library, DDS, installer)
+app/                desktop app in Go for Windows, macOS and Linux (server, library, DDS, installer)
 scripts/            build.sh and build.ps1
 .github/workflows/  automatic builds and Releases
 ```
