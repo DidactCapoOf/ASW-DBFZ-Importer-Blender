@@ -294,4 +294,4 @@ scripts/            build.sh and build.ps1
 
 ---
 
-Made by diegolit9 with help from Claude.
+Made by Didact with help from Claude.
