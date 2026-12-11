@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASW Character Importer</title>
+<style>
+:root{
+  --stage:#191c37;      /* night stage */
+  --panel:#23274a;
+  --panel-2:#2d325e;
+  --line:#3b4178;
+  --text:#f1eee6;
+  --muted:#a9acd0;
+  --ki:#ffc83d;         /* ki gold: the one action colour */
+  --spark:#39d0e8;      /* hit-spark cyan: live connection */
+  --hurt:#ff5d6c;
+  --skew:-9deg;
+  --display:"Bahnschrift","Bahnschrift SemiBold","DIN Alternate","Arial Narrow",sans-serif;
+  --body:"Segoe UI",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{display:flex;flex-direction:column}
+body{margin:0;background:var(--stage);color:var(--text);font:15px/1.45 var(--body);
+  background-image:radial-gradient(1200px 500px at 85% -10%,#2b2f63 0,transparent 60%),
+                   repeating-linear-gradient(115deg,transparent 0 46px,rgba(255,255,255,.018) 46px 47px);
+  overflow:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ki);outline-offset:2px}
+
+/* ---------- top bar ---------- */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px clamp(12px,2vw,24px);border-bottom:1px solid var(--line);flex:none}
+.brand{font:600 22px/1 var(--display);letter-spacing:.02em;display:flex;align-items:baseline;gap:10px}
+.brand b{color:var(--ki);font-weight:700}
+.brand span{font:400 13px var(--body);color:var(--muted)}
+.games{display:flex;gap:6px;margin-left:8px}
+.game{position:relative;isolation:isolate;padding:8px 18px;border:0;background:transparent;cursor:pointer;
+  font:600 15px var(--display);letter-spacing:.02em;color:var(--muted)}
+.game::before{content:"";position:absolute;inset:0;transform:skewX(var(--skew));border:1px solid var(--line);z-index:-1}
+.game.on{color:#1b1d33}
+.game.on::before{background:var(--ki);border-color:var(--ki)}
+.game[disabled]{cursor:not-allowed;opacity:.7}
+.soon{font:500 11px var(--body);margin-left:8px;padding:2px 7px;border-radius:99px;background:var(--panel-2);color:var(--muted)}
+.conn{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--hurt);box-shadow:0 0 0 3px rgba(255,93,108,.18)}
+.conn.live .dot{background:var(--spark);box-shadow:0 0 0 3px rgba(57,208,232,.18)}
+
+/* ---------- layout ---------- */
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,30vw,380px);grid-template-rows:minmax(0,1fr)}
+.left{display:flex;flex-direction:column;min-width:0;min-height:0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;padding:16px clamp(12px,2vw,24px) 6px;align-items:center}
+.path{flex:1 1 320px;min-width:0;display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.path label{padding:0 10px 0 12px;color:var(--muted);font-size:13px;white-space:nowrap}
+.path input{flex:1;min-width:0;background:transparent;border:0;padding:10px 6px;outline:none}
+.btn{border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:9px 14px;cursor:pointer;white-space:nowrap;flex:none}
+.btn:hover{border-color:var(--muted)}
+.search{flex:0 1 220px;min-width:120px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px;outline:none}
+.stale{margin:8px 24px 0;padding:10px 14px;border-radius:8px;background:rgba(255,93,108,.14);border:1px solid var(--hurt);font-size:13px}
+.addon{margin:8px clamp(12px,2vw,24px) 0;padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;font-size:14px}
+.addon b{font-weight:600}
+.addon .msg{flex:1 1 280px;min-width:0}
+.addon .msg small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.addon.warn{border-color:var(--ki)}
+.addon.err{border-color:var(--hurt)}
+.btn.primary{background:var(--ki);border-color:var(--ki);color:#1b1d33;font-weight:600}
+.btn.link{background:transparent;border-color:transparent;color:var(--muted);padding:9px 6px;text-decoration:underline}
+.hint{padding:0 24px;color:var(--muted);font-size:13px;min-height:20px}
+
+/* ---------- character select ---------- */
+.grid{flex:1;overflow:auto;padding:18px clamp(16px,3vw,34px) 40px;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(clamp(130px,14vw,178px),1fr));gap:22px 18px;align-content:start}
+.tile{position:relative;height:clamp(160px,24vh,214px);border:0;padding:0;background:none;cursor:pointer;text-align:left}
+.tile .frame{position:absolute;inset:0;transform:skewX(var(--skew));overflow:hidden;
+  border:2px solid var(--line);background:var(--panel);transition:border-color .15s,transform .15s}
+.tile .art{position:absolute;inset:-10% -25%;transform:skewX(calc(var(--skew) * -1));
+  background-size:cover;background-position:center 15%}
+.tile .art.none{background:
+  radial-gradient(circle at 50% 36%,#3a4080 0 17%,transparent 17.5%),
+  radial-gradient(ellipse 46% 34% at 50% 92%,#3a4080 0 99%,transparent 100%),var(--panel)}
+.tile .add{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);font-size:12px;padding:5px 11px;border-radius:99px;
+  background:rgba(25,28,55,.85);border:1px dashed var(--muted);color:var(--text);white-space:nowrap}
+.tile.drop .frame{border-color:var(--spark)}
+.tile .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(25,28,55,0) 30%,rgba(25,28,55,.92) 78%)}
+.tile .info{position:absolute;left:18px;right:10px;bottom:12px}
+.code{font:700 clamp(18px,1.9vw,26px)/1.05 var(--display);letter-spacing:.01em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nick{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.pal{display:flex;height:6px;margin:8px 0 0;width:70%}
+.pal i{flex:1}
+.tile:hover .frame{border-color:var(--muted)}
+.tile.on .frame{border-color:var(--ki);transform:skewX(var(--skew)) translateY(-4px);box-shadow:0 10px 0 -4px rgba(255,200,61,.25)}
+.tile.off{cursor:not-allowed}
+.tile.off .art{filter:grayscale(1) brightness(.5)}
+.tag{position:absolute;top:10px;right:16px;font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(25,28,55,.85);color:var(--muted)}
+.empty{grid-column:1/-1;padding:40px 0;color:var(--muted);max-width:46ch}
+.empty b{color:var(--text)}
+
+/* ---------- side panel ---------- */
+.side{border-left:1px solid var(--line);background:rgba(35,39,74,.55);display:flex;flex-direction:column;min-height:0}
+.side .scroll{flex:1;overflow:auto;padding:22px 22px 10px}
+.portrait{position:relative;height:clamp(120px,26vh,230px);margin:-22px -22px 16px;background:var(--panel) center 15%/cover no-repeat;border-bottom:1px solid var(--line)}
+.portrait.none{background:
+  radial-gradient(circle at 50% 38%,#3a4080 0 13%,transparent 13.5%),
+  radial-gradient(ellipse 34% 30% at 50% 100%,#3a4080 0 99%,transparent 100%),var(--panel)}
+.portrait .pic{position:absolute;right:12px;bottom:12px}
+.sel-code{font:700 clamp(24px,2.6vw,38px)/1.05 var(--display);overflow-wrap:anywhere}
+.sel-sub{font-size:12px;color:var(--muted);margin-top:4px}
+.sel-nick{display:flex;align-items:center;gap:6px;margin:6px 0 18px}
+.sel-nick input{flex:1;background:transparent;border:0;border-bottom:1px dashed var(--line);padding:4px 0;color:var(--muted);outline:none}
+.sel-nick input:focus{border-bottom-color:var(--ki);color:var(--text)}
+h3{font:600 15px var(--display);letter-spacing:.02em;margin:18px 0 10px;color:var(--text)}
+.variants{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
+.var{border:2px solid var(--line);border-radius:8px;background:var(--panel);padding:0;cursor:pointer;overflow:hidden;text-align:left}
+.var .vp{display:flex;height:40px}.var .vp i{flex:1}
+.var span{display:block;font-size:12px;padding:5px 8px;color:var(--muted)}
+.var.on{border-color:var(--ki)}
+.var.on span{color:var(--text)}
+.found{display:flex;flex-wrap:wrap;gap:6px}
+.found span{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+.found span.y{color:var(--text);border-color:#4f5aa0}
+.found span.y::before{content:"✓ ";color:var(--spark)}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(59,65,120,.6)}
+.opt small{display:block;color:var(--muted);font-size:12px}
+.sw-toggle{appearance:none;width:38px;height:22px;border-radius:99px;background:var(--panel-2);border:1px solid var(--line);position:relative;cursor:pointer;flex:none}
+.sw-toggle::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:left .15s,background .15s}
+.sw-toggle:checked{background:#5a4a12;border-color:var(--ki)}
+.sw-toggle:checked::after{left:18px;background:var(--ki)}
+.sw-toggle:disabled{opacity:.4}
+.go{padding:14px 22px 16px;border-top:1px solid var(--line);flex:none}
+.send{position:relative;isolation:isolate;width:100%;min-height:50px;padding:8px 18px;border:0;background:none;cursor:pointer;font:700 clamp(15px,1.5vw,20px)/1.15 var(--display);overflow-wrap:anywhere;letter-spacing:.02em;color:#1b1d33}
+.send::before{content:"";position:absolute;inset:0;transform:skewX(var(--skew));background:var(--ki);z-index:-1;transition:filter .15s}
+.send:hover::before{filter:brightness(1.08)}
+.send[disabled]{cursor:not-allowed;color:#55587e}
+.send[disabled]::before{background:var(--panel-2)}
+.send.busy::before{background:repeating-linear-gradient(115deg,var(--ki) 0 18px,#e3ad22 18px 36px);background-size:200% 100%;animation:run 1s linear infinite}
+@keyframes run{to{background-position:-51px 0}}
+.status{margin-top:10px;font-size:13px;color:var(--muted);min-height:18px}
+.status.ok{color:var(--spark)} .status.err{color:var(--hurt)}
+details.log{margin-top:8px;font-size:12px;color:var(--muted)}
+details.log pre{white-space:pre-wrap;margin:6px 0 0;max-height:140px;overflow:auto;background:var(--stage);padding:8px;border-radius:6px}
+
+/* ---------- offline overlay ---------- */
+.off-wall{position:fixed;inset:0;background:rgba(25,28,55,.94);display:none;align-items:center;justify-content:center;z-index:5}
+.off-wall.show{display:flex}
+.off-card{max-width:440px;padding:26px 28px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.off-card h2{font:700 26px var(--display);margin:0 0 8px}
+.off-card ol{padding-left:20px;color:var(--muted)} .off-card li{margin:4px 0}
+
+/* ---------- picture crop ---------- */
+.crop-wall{position:fixed;inset:0;background:rgba(15,17,36,.86);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+.crop-wall.show{display:flex}
+.crop-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;max-width:min(920px,100%);width:100%;display:flex;flex-direction:column;gap:12px;max-height:100%}
+.crop-card h2{font:700 22px var(--display);margin:0}
+.crop-card p{margin:0;color:var(--muted);font-size:13px}
+.crop-stage{position:relative;flex:1;min-height:200px;max-height:62vh;overflow:hidden;background:#0f1124;border-radius:8px;touch-action:none;cursor:move}
+.crop-stage canvas{display:block;width:100%;height:100%}
+.crop-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.crop-row label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);flex:1 1 220px}
+.crop-row input[type=range]{flex:1;accent-color:var(--ki)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:820px){
+  body{overflow:auto;height:auto;min-height:100%}
+  .main{display:flex;flex-direction:column;min-height:auto}
+  .grid{overflow:visible}
+  .side{border-left:0;border-top:1px solid var(--line)}
+  .side .scroll{overflow:visible}
+  .go{position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--panel);box-shadow:0 -8px 20px rgba(0,0,0,.25)}
+  body{padding-bottom:150px}
+  .games{margin-left:0}
+}
+@media (max-width:520px){.brand span{display:none}.game{padding:7px 12px;font-size:14px}.conn{margin-left:0}}
+@media (max-height:640px){.side .scroll{padding-top:16px}.opt{padding:6px 0}.status{margin-top:6px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>ASW</b> Character Importer <span>for Blender, version <i id="appVer" style="font-style:normal"></i></span></div>
+  <nav class="games" aria-label="Game">
+    <button class="game on" aria-pressed="true">Dragon Ball FighterZ</button>
+    <button class="game" disabled title="Coming soon">Guilty Gear<span class="soon">Coming soon</span></button>
+  </nav>
+  <div class="conn" id="conn"><span class="dot"></span><span id="connText">Looking for Blender…</span></div>
+</header>
+
+<div class="main">
+  <section class="left">
+    <div class="bar">
+      <div class="path"><label for="root">Exported characters</label>
+        <input id="root" spellcheck="false" placeholder="E:\Blender Stuff\DBFZ Characters 3"></div>
+      <button class="btn" id="rescan">Rescan</button>
+      <input class="search" id="q" placeholder="Search" aria-label="Search characters">
+    </div>
+    <div class="stale" id="stale" hidden>Blender is still running another version of the ASW Auto Rig add-on. Close Blender completely and open it again, then reopen this window.</div>
+    <div class="addon" id="addonBar" hidden></div>
+    <div class="hint" id="hint"></div>
+    <div class="grid" id="grid" role="listbox" aria-label="Characters"></div>
+  </section>
+
+  <aside class="side" aria-label="Selected character">
+    <div class="scroll" id="detail">
+      <div class="empty">Pick a character on the left.</div>
+    </div>
+    <div class="go">
+      <button class="send" id="send" disabled>Send to Blender</button>
+      <div class="status" id="status"></div>
+      <details class="log" id="logWrap" hidden><summary>What Blender did</summary><pre id="log"></pre></details>
+    </div>
+  </aside>
+</div>
+
+<div class="off-wall" id="offWall">
+  <div class="off-card">
+    <h2>Blender isn't open</h2>
+    <p>This app works together with Blender.</p>
+    <ol>
+      <li>Open Blender.</li>
+      <li>Make sure the <b>ASW Auto Rig</b> add-on is enabled (Edit › Preferences › Add-ons).</li>
+      <li>This window connects by itself.</li>
+    </ol>
+  </div>
+</div>
+
+
+<div class="crop-wall" id="cropWall" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+  <div class="crop-card">
+    <h2 id="cropTitle">Frame the picture</h2>
+    <p>Drag the picture to move it inside the frame and use the slider to zoom. Pictures with several characters work too: frame the one you want.</p>
+    <div class="crop-stage" id="cropStage"><canvas id="cropCanvas"></canvas></div>
+    <div class="crop-row">
+      <label>Zoom <input type="range" id="cropZoom" min="0" max="100" value="0"></label>
+      <button class="btn" id="cropCancel">Cancel</button>
+      <button class="btn primary" id="cropOk">Use this picture</button>
+    </div>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const APP_VERSION = "1.0.0";
+document.getElementById("appVer").textContent = APP_VERSION;
+const DEFAULT_ROOT = "E:\\Blender Stuff\\DBFZ Characters 3";
+let lib = [], sel = null, variant = null, online = false;
+const opts = store.get("opts", {shader:true, outline:true, rig:true, arms_ik:true, legs_ik:true, prepare:true, standard:true});
+const nicks = store.get("nicks", {});
+const palettes = {};
+const nameOf = c => nicks[c.code] || c.name || `Unnamed ${c.code}`;
+function pickPicture(c, after){
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/webp";
+  inp.onchange = () => inp.files[0] && savePicture(c, inp.files[0], after);
+  inp.click();
+}
+function savePicture(c, file, after){
+  if(!/image\/(png|jpeg|webp)/.test(file.type)){ $("#hint").textContent = "Use a PNG, JPG or WebP picture."; return; }
+  const rd = new FileReader();
+  rd.onload = () => cropPicture(rd.result, async data => {
+    const r = await api("/api/portrait", {folder: c.folder, data});
+    if(!r.ok){ $("#hint").textContent = r.error || "Couldn't save the picture."; return; }
+    await scan(); if(after) after();
+  });
+  rd.readAsDataURL(file);
+}
+
+/* crop: a 5:6 frame (the tile shape); the picture moves and zooms behind it */
+function cropPicture(src, done){
+  const wall = $("#cropWall"), stage = $("#cropStage"), cv = $("#cropCanvas"), zoom = $("#cropZoom");
+  const im = new Image();
+  im.onload = () => {
+    const ASP = 5/6;
+    let fw, fh, fx, fy, base, scale, ox, oy;
+    function layout(){
+      const r = stage.getBoundingClientRect();
+      cv.width = Math.round(r.width * devicePixelRatio); cv.height = Math.round(r.height * devicePixelRatio);
+      fh = cv.height * 0.84; fw = fh * ASP;
+      if(fw > cv.width * 0.84){ fw = cv.width * 0.84; fh = fw / ASP; }
+      fx = (cv.width - fw) / 2; fy = (cv.height - fh) / 2;
+      base = Math.max(fw / im.width, fh / im.height);
+    }
+    function clamp(){
+      const w = im.width * scale, h = im.height * scale;
+      ox = Math.min(fx, Math.max(fx + fw - w, ox)); oy = Math.min(fy, Math.max(fy + fh - h, oy));
+    }
+    function draw(){
+      const g = cv.getContext("2d");
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.drawImage(im, ox, oy, im.width * scale, im.height * scale);
+      g.fillStyle = "rgba(15,17,36,.62)";
+      g.beginPath(); g.rect(0, 0, cv.width, cv.height); g.rect(fx, fy, fw, fh); g.fill("evenodd");
+      g.strokeStyle = "#ffc83d"; g.lineWidth = 2 * devicePixelRatio; g.strokeRect(fx, fy, fw, fh);
+    }
+    function setZoom(){
+      const cx = fx + fw / 2, cy = fy + fh / 2, old = scale;
+      scale = base * (1 + zoom.value / 100 * 7);
+      ox = cx - (cx - ox) * scale / old; oy = cy - (cy - oy) * scale / old;
+      clamp(); draw();
+    }
+    wall.classList.add("show");
+    layout(); zoom.value = 0; scale = base;
+    ox = fx + (fw - im.width * scale) / 2; oy = fy + (fh - im.height * scale) / 2; clamp(); draw();
+    let drag = null;
+    stage.onpointerdown = e => { drag = {x: e.clientX, y: e.clientY, ox, oy}; stage.setPointerCapture(e.pointerId); };
+    stage.onpointermove = e => { if(!drag) return;
+      ox = drag.ox + (e.clientX - drag.x) * devicePixelRatio; oy = drag.oy + (e.clientY - drag.y) * devicePixelRatio; clamp(); draw(); };
+    stage.onpointerup = () => drag = null;
+    stage.onwheel = e => { e.preventDefault(); zoom.value = Math.max(0, Math.min(100, +zoom.value - Math.sign(e.deltaY) * 4)); setZoom(); };
+    zoom.oninput = setZoom;
+    const close = () => { wall.classList.remove("show"); stage.onpointerdown = stage.onpointermove = stage.onwheel = null; };
+    $("#cropCancel").onclick = close;
+    $("#cropOk").onclick = () => {
+      const out = document.createElement("canvas"); out.width = 500; out.height = 600;
+      const k = 500 / fw;
+      out.getContext("2d").drawImage(im, (ox - fx) * k, (oy - fy) * k, im.width * scale * k, im.height * scale * k);
+      close(); done(out.toDataURL("image/png"));
+    };
+    document.addEventListener("keydown", function esc(e){ if(e.key === "Escape"){ close(); document.removeEventListener("keydown", esc); } });
+  };
+  im.onerror = () => { $("#hint").textContent = "That picture couldn't be opened."; };
+  im.src = src;
+}
+
+async function api(path, body){
+  const r = await fetch(path, body ? {method:"POST", headers:{"Content-Type":"application/json","X-ASW":"1"}, body:JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok && !j.error) j.error = "Blender answered " + r.status;
+  return j;
+}
+const imgURL = (p) => "/api/image?path=" + encodeURIComponent(p) + "&root=" + encodeURIComponent($("#root").value);
+
+/* palette from the character's own colour texture */
+function palette(url){
+  if(palettes[url]) return palettes[url];
+  palettes[url] = new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = 48;
+      const g = c.getContext("2d", {willReadFrequently:true}); g.drawImage(im, 0, 0, 48, 48);
+      const d = g.getImageData(0, 0, 48, 48).data, bins = {};
+      for(let i = 0; i < d.length; i += 4){
+        const k = (d[i]>>5) + "," + (d[i+1]>>5) + "," + (d[i+2]>>5);
+        (bins[k] = bins[k] || {n:0,r:0,g:0,b:0}); const b = bins[k];
+        b.n++; b.r += d[i]; b.g += d[i+1]; b.b += d[i+2];
+      }
+      res(Object.values(bins).sort((a,b) => b.n - a.n).slice(0,5)
+        .map(b => `rgb(${b.r/b.n|0},${b.g/b.n|0},${b.b/b.n|0})`));
+    };
+    im.onerror = () => res([]);
+    im.src = url;
+  });
+  return palettes[url];
+}
+const palHTML = (cols, cls="pal") => `<div class="${cls}">${cols.map(c => `<i style="background:${c}"></i>`).join("")}</div>`;
+
+/* ---------- connection ---------- */
+// Two ways to run this page: inside the desktop app (ASW Character Importer.exe, mode "app")
+// or served by the add-on itself from Blender (fallback). The app can browse characters
+// without Blender and installs / updates the add-on.
+let appMode = false, lastState = null, installing = false;
+async function ping(){
+  let s = null;
+  try{ s = await api("/api/status"); }catch(e){ s = null; }
+  appMode = !!(s && s.mode === "app");
+  online = !!(s && (appMode ? s.connected : s.ok));
+  lastState = s;
+  $("#conn").classList.toggle("live", online);
+  $("#connText").textContent = online ? `Blender ${s.blender}, ${s.file}` : (appMode && s.blenderRunning ? "Blender is open, add-on not loaded" : "Blender not connected");
+  if(appMode){
+    $("#offWall").classList.remove("show");
+    $("#stale").hidden = true;
+    renderAddonBar(s);
+  }else{
+    $("#stale").hidden = !(online && s.addon !== APP_VERSION);
+    $("#offWall").classList.toggle("show", !online);
+  }
+  updateSend();
+}
+
+function renderAddonBar(s){
+  const bar = $("#addonBar");
+  if(installing) return;
+  const inst = (s.installed || []);
+  const bundled = s.bundled;
+  const anyInstalled = inst.length > 0;
+  const outdated = inst.some(i => i.addon !== bundled) || (s.connected && s.addon !== bundled);
+  let cls = "", msg = "", btns = "";
+  if(!s.blenderFound && !anyInstalled){
+    cls = "err"; msg = `<b>Blender wasn't found on this PC.</b><small>Install Blender 4.2 or newer and open it once, then come back here.</small>`;
+    btns = `<button class="btn" data-a="recheck">Check again</button>`;
+  }else if(!anyInstalled){
+    cls = "warn"; msg = `<b>The ASW add-on isn't installed in Blender yet.</b><small>It lets this app build characters in your Blender scene.</small>`;
+    btns = `<button class="btn primary" data-a="install">Install add-on</button>`;
+  }else if(outdated){
+    cls = "warn"; msg = `<b>A different add-on version is installed.</b><small>This app comes with version ${esc(bundled)}.</small>`;
+    btns = `<button class="btn primary" data-a="install">Update add-on</button>`;
+  }else if(s.connected){
+    bar.hidden = true; return;
+  }else if(s.blenderRunning){
+    cls = "warn"; msg = `<b>Restart Blender to load the add-on.</b><small>Blender was already open when the add-on was installed. Save your work, close Blender and open it again.</small>`;
+    btns = `<button class="btn" data-a="recheck">Check again</button>`;
+  }else{
+    msg = `<b>Open Blender to send characters.</b><small>You can browse your characters now; the add-on starts with Blender.</small>`;
+    btns = s.blenderExe ? `<button class="btn primary" data-a="launch">Open Blender</button>` : "";
+  }
+  if(anyInstalled) btns += `<button class="btn link" data-a="uninstall">Uninstall add-on</button>`;
+  bar.className = "addon " + cls; bar.hidden = false;
+  bar.innerHTML = `<div class="msg">${msg}</div>${btns}`;
+  bar.querySelectorAll("button").forEach(b => b.onclick = () => addonAction(b.dataset.a));
+}
+
+async function addonAction(a){
+  const bar = $("#addonBar");
+  if(a === "recheck"){ await ping(); return; }
+  if(a === "uninstall" && !confirmUninstall()) return;
+  installing = true;
+  bar.className = "addon"; bar.innerHTML = `<div class="msg"><b>${a === "install" ? "Installing the add-on…" : a === "launch" ? "Opening Blender…" : "Removing the add-on…"}</b></div>`;
+  const r = await api("/api/" + a, {}).catch(e => ({ok:false, error:String(e)}));
+  installing = false;
+  bar.className = "addon " + (r.ok ? "" : "err");
+  bar.innerHTML = `<div class="msg"><b>${esc(r.ok ? (r.message || "Done.") : (r.error || "Something went wrong."))}</b>${r.detail ? `<small>${esc(r.detail)}</small>` : ""}</div><button class="btn" data-a="recheck">OK</button>`;
+  bar.querySelector("button").onclick = () => ping();
+  setTimeout(ping, a === "launch" ? 8000 : 2500);
+}
+function confirmUninstall(){
+  const bar = $("#addonBar");
+  if(bar.dataset.confirm === "1"){ bar.dataset.confirm = ""; return true; }
+  bar.dataset.confirm = "1";
+  bar.className = "addon err";
+  bar.innerHTML = `<div class="msg"><b>Remove the ASW add-on from Blender?</b><small>Characters already in your scenes stay as they are.</small></div><button class="btn primary" data-a="uninstall">Remove</button><button class="btn" data-a="recheck">Cancel</button>`;
+  bar.querySelectorAll("button").forEach(b => b.onclick = () => { if(b.dataset.a === "recheck") bar.dataset.confirm = ""; addonAction(b.dataset.a); });
+  installing = true; setTimeout(() => { installing = false; }, 15000);
+  return false;
+}
+
+/* ---------- library ---------- */
+async function scan(){
+  const root = $("#root").value.trim();
+  store.set("root", root);
+  $("#hint").textContent = "Reading folder…";
+  const r = await api("/api/library", {root});
+  if(!r.ok){ lib = []; $("#hint").textContent = r.error === "Folder not found" ? "That folder doesn't exist. Paste the folder that holds your exported characters." : (r.error || ""); render(); return; }
+  lib = r.characters;
+  const n = lib.filter(c => c.models.length).length;
+  $("#hint").textContent = `${n} character${n==1?"":"s"} ready to import` + (lib.length > n ? ` · ${lib.length-n} with textures only` : "");
+  if(sel) sel = lib.find(c => c.code === sel.code) || null;
+  render(); renderDetail();
+}
+
+function render(){
+  const q = $("#q").value.trim().toLowerCase(), grid = $("#grid");
+  const list = lib.filter(c => !q || nameOf(c).toLowerCase().includes(q));
+  if(!lib.length){
+    grid.innerHTML = `<div class="empty"><b>No characters here yet.</b><br>Export characters from the game with your extractor (umodel or FModel), one folder per character, and point this box at the folder that holds them.</div>`;
+    return;
+  }
+  grid.innerHTML = "";
+  for(const c of list){
+    const ok = c.models.length > 0, pic = c.portrait ? imgURL(c.portrait) + "&t=" + Date.now()%100000 : "";
+    const b = document.createElement("button");
+    b.className = "tile" + (ok ? "" : " off") + (sel && sel.code === c.code ? " on" : "");
+    b.setAttribute("role","option");
+    b.setAttribute("aria-selected", sel && sel.code === c.code ? "true" : "false");
+    b.innerHTML = `<div class="frame"><div class="art ${pic ? "" : "none"}" ${pic ? `style="background-image:url('${pic}')"` : ""}></div><div class="shade"></div></div>
+      ${pic ? "" : `<span class="add">${ok ? "Drop a picture here" : "No model file"}</span>`}
+      ${ok ? (c.variants.length > 1 ? `<span class="tag">${c.variants.length} colours</span>` : "") : `<span class="tag">Textures only</span>`}
+      <div class="info"><div class="code">${esc(nameOf(c))}</div>${(nicks[c.code] || c.name) ? "" : `<div class="nick">Rename it in the panel</div>`}</div>`;
+    b.onclick = () => { if(!ok) return; sel = c; variant = c.variants[0].name; render(); renderDetail(); };
+    b.ondragover = e => { e.preventDefault(); b.classList.add("drop"); };
+    b.ondragleave = () => b.classList.remove("drop");
+    b.ondrop = e => { e.preventDefault(); b.classList.remove("drop"); const f = e.dataTransfer.files[0]; if(f) savePicture(c, f); };
+    grid.appendChild(b);
+  }
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+function toggle(key, title, help, disabled=false){
+  return `<label class="opt"><span>${title}<small>${help}</small></span>
+    <input type="checkbox" class="sw-toggle" data-k="${key}" ${opts[key] ? "checked" : ""} ${disabled ? "disabled" : ""}></label>`;
+}
+
+function renderDetail(){
+  const d = $("#detail");
+  if(!sel){ d.innerHTML = `<div class="empty">Pick a character on the left.</div>`; updateSend(); return; }
+  const t = sel.textures, found = [["base","Colour"],["sss","Shadow"],["ilm","Lines"],["detail","Detail / decal"]];
+  t.detail = t.detail || t.decal;
+  const pic = sel.portrait ? imgURL(sel.portrait) + "&t=" + Date.now()%100000 : "";
+  d.innerHTML = `
+    <div class="portrait ${pic ? "" : "none"}" ${pic ? `style="background-image:url('${pic}')"` : ""}>
+      <button class="btn pic" id="pic">${pic ? "Change picture" : "Add picture"}</button></div>
+    <div class="sel-code">${esc(nameOf(sel))}</div>
+    <div class="sel-nick"><input id="nick" maxlength="40" placeholder="Character name" value="${esc(nicks[sel.code] || sel.name || "")}"></div>
+    <h3>Colour</h3>
+    <div class="variants">${sel.variants.map(v => `
+      <button class="var ${v.name===variant?"on":""}" data-v="${v.name}">
+        <div class="vp" data-pal="${v.preview||""}"></div><span>${v.name.replace(/^Color0?/i, "Colour ")}</span></button>`).join("")}</div>
+    <h3>Files found</h3>
+    <div class="found">${found.map(([k,l]) => `<span class="${t[k]?"y":""}">${l}</span>`).join("")}
+      <span class="y">${sel.models.length} model${sel.models.length==1?"":"s"}</span></div>
+    <h3>Look</h3>
+    ${toggle("shader","Arc System Works shader","Cel shading with the game's colour, shadow and line textures")}
+    ${toggle("outline","Outline","Black contour around the character", !opts.shader)}
+    ${toggle("standard","Fix scene colours","Switch the scene to Standard so colours aren't washed out", !opts.shader)}
+    <h3>Rig</h3>
+    ${toggle("rig","Animation rig","Controls with shapes, face panel and expressions")}
+    ${toggle("arms_ik","Arms start in IK","Move hands with the cube controls", !opts.rig)}
+    ${toggle("legs_ik","Legs start in IK","Move feet with the foot controls", !opts.rig)}
+    ${toggle("prepare","Ready to Append","One clean collection, control shapes hidden", !opts.rig)}`;
+  d.querySelectorAll(".var").forEach(b => b.onclick = () => { variant = b.dataset.v; renderDetail(); });
+  d.querySelectorAll(".vp").forEach(el => { if(el.dataset.pal) palette(imgURL(el.dataset.pal)).then(c => el.innerHTML = c.map(x => `<i style="background:${x}"></i>`).join("")); });
+  d.querySelectorAll(".sw-toggle").forEach(i => i.onchange = () => { opts[i.dataset.k] = i.checked; store.set("opts", opts); renderDetail(); });
+  $("#nick").oninput = e => { nicks[sel.code] = e.target.value; store.set("nicks", nicks); render();
+    d.querySelector(".sel-code").textContent = nameOf(sel); updateSend(); };
+  $("#pic").onclick = () => pickPicture(sel, renderDetail);
+  const pt = d.querySelector(".portrait");
+  pt.ondragover = e => e.preventDefault();
+  pt.ondrop = e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if(f) savePicture(sel, f, renderDetail); };
+  updateSend();
+}
+
+function updateSend(){
+  const b = $("#send");
+  if(b.classList.contains("busy")) return;
+  b.disabled = !(online && sel);
+  b.textContent = sel ? `Send ${nameOf(sel)} to Blender` : "Send to Blender";
+}
+
+$("#send").onclick = async () => {
+  const b = $("#send"), st = $("#status");
+  b.classList.add("busy"); b.disabled = true; b.textContent = "Building in Blender…";
+  st.className = "status"; st.textContent = "Importing, applying the shader and building the rig. This takes a few seconds.";
+  $("#logWrap").hidden = true;
+  const r = await api("/api/import", {folder: sel.folder, color: variant, ...opts}).catch(e => ({ok:false, error:String(e)}));
+  b.classList.remove("busy");
+  if(r.ok){
+    st.className = "status ok"; st.textContent = `${nameOf(sel)} is in your Blender scene.`;
+  }else{
+    st.className = "status err"; st.textContent = "Import stopped: " + (r.error || "unknown error") + ". Blender's System Console has the details.";
+  }
+  if(r.report && r.report.length){ $("#log").textContent = r.report.join("\n"); $("#logWrap").hidden = false; }
+  updateSend();
+};
+
+$("#root").value = store.get("root", DEFAULT_ROOT);
+$("#rescan").onclick = scan;
+$("#root").addEventListener("keydown", e => { if(e.key === "Enter") scan(); });
+$("#q").oninput = render;
+(async () => { await ping(); if(online || appMode) scan(); setInterval(async () => { const was = online; await ping(); if(online && !was && !appMode) scan(); }, 3000); })();
+</script>
+</body>
+</html>
